@@ -33,9 +33,9 @@ local INVENTORY_FRAMES = { "MerchantFrame", "TradeFrame", "MailFrame", "AuctionF
                            "ItemSocketingFrame", "QuestFrame", "GossipFrame" }
 
 -- Is the player doing something an arrangement would get in the way of?
--- running: an arrangement is already under way. Combat, casting and open bags
--- no longer matter then (moving bag items is harmless for them), and the cursor
--- is skipped because the executor itself puts items there (Step checks it).
+-- running: an arrangement is already under way. Casting and open bags no longer
+-- matter then (moving bag items is harmless for them); combat and the cursor are
+-- skipped because the executor checks them itself.
 local function PlayerBusy(running)
     if UnitIsDeadOrGhost("player") then return "You died." end   -- items can't be moved while dead
     if not running then

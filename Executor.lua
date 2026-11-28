@@ -16,6 +16,8 @@ local SOUL_SHARD_ID  = 6265
 local TICK    = 0.05       -- seconds between steps
 local TIMEOUT = 8          -- seconds to wait for the server before giving up
 
+local function InCombat() return InCombatLockdown() or UnitAffectingCombat("player") end
+
 local frame = CreateFrame("Frame")   -- drives the running job's OnUpdate
 local job
 
@@ -149,6 +151,7 @@ end
 -- Why the run can't go on right now (nil = fine).
 local function Guard()
     if UnitIsDeadOrGhost("player") then return "You died." end
+    if InCombat() then return "You entered combat." end
     if job.check then return job.check() end
 end
 
@@ -279,6 +282,7 @@ end
 local function Start(mode, auto)
     if job then return Print("Already running (/aom stop to cancel).") end
     if UnitIsDeadOrGhost("player") then return Print("You can't move items while dead.") end
+    if InCombat() then return Print("You can't sort items in combat.") end
     if GetCursorInfo() then return Print("Empty your cursor first.") end
 
     local api, slots, items, groups, soulFree, layout, pin, check, label, shape
