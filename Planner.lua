@@ -316,6 +316,8 @@ end
 -- index and that window's badness with the part in it, or nil if no window has
 -- room.
 local function ChooseWindow(grids, part)
+    -- One window: nothing to choose, so skip the (costly) trial layouts.
+    if #grids == 1 then return 1, 0 end
     local pick, pickBad, pickWorse
     for gi, g in ipairs(grids) do
         if g.free >= part.size then
