@@ -67,11 +67,9 @@ local function TbSkin(f, buttons)
             insets = { left = 3, right = 3, top = 3, bottom = 3 },
         })
         f:SetBackdropColor(0, 0, 0, 0.8)
-        f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
         for _, b in pairs(buttons) do
             b:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10,
                             insets = { left = 2, right = 2, top = 2, bottom = 2 } })
-            b:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
             b.icon:SetPoint("TOPLEFT", 3, -3)
             b.icon:SetPoint("BOTTOMRIGHT", -3, 3)
             b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")

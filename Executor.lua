@@ -48,7 +48,6 @@ local function SkinDialog(d)
         insets = { left = 4, right = 4, top = 4, bottom = 4 },
     })
     d:SetBackdropColor(0, 0, 0, 0.85)
-    d:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
     d.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     local bg = d.bar:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
