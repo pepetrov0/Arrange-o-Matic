@@ -7,6 +7,10 @@ ArrangeOMatic - WotLK 3.3.5a
   /aom help             every command explained, with the current settings
   /aom bank             arrange the character bank (bank must be open)
   /aom gbank            arrange the currently open guild bank tab
+  /aom gbank all        arrange every guild bank tab (or right-click the button)
+  /aom stack            deposit bag items the open (guild) bank already holds
+  /aom stackfavs on|off let quick stack deposit favorites too (default off)
+  /aom stackarrange none|bags|bank|both  what quick stack arranges afterwards (default none)
   /aom ui default       you use the default Blizzard UI: one window per bag  (default)
   /aom ui single        you use ONE combined bag window (a bag addon)
   /aom ui               show the current setting
@@ -93,6 +97,8 @@ ns.MAX_COLUMNS     = 40
 ns.AUTO_DELAY      = 5      -- seconds idle before auto mode arranges
 ns.MAX_AUTO_DELAY  = 60
 ns.BANK_CONTAINER  = -1
+-- What quick stack arranges when it is done: setting value -> menu label.
+ns.STACK_ARRANGE   = { none = "None", bags = "Bags", bank = "Bank", both = "Both" }
 -- The 3.3.5 guild bank window is 14 columns x 7 rows and is numbered column by
 -- column: slots 1-7 are the first column top to bottom, 8-14 the second, etc.
 ns.GBANK_COLUMN_H  = 7
@@ -127,6 +133,8 @@ function ns.InitDB()
     if db.trash == nil then db.trash = true end
     if db.ui ~= "single" then db.ui = "default" end
     db.auto = db.auto and true or false
+    db.stackFavs = db.stackFavs and true or false
+    if not ns.STACK_ARRANGE[db.stackArrange] then db.stackArrange = "none" end
     if db.toolbox == nil then db.toolbox = true end
     db.autoDelay = tonumber(db.autoDelay) or ns.AUTO_DELAY
     local cdb = ArrangeOMaticCharDB or {}

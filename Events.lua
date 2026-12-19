@@ -3,7 +3,7 @@ local _, ns = ...
 local MarkDirty, GetJob = ns.MarkDirty, ns.GetJob
 
 -- Exposed for debugging/testing.
-ArrangeOMatic = { BuildMoves = ns.BuildMoves, BuildMerges = ns.BuildMerges, weights = ns.WASTE_WEIGHTS }
+ArrangeOMatic = { BuildMoves = ns.BuildMoves, BuildMerges = ns.BuildMerges, BuildDeposits = ns.BuildDeposits, weights = ns.WASTE_WEIGHTS }
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")

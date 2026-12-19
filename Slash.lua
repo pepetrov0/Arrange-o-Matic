@@ -29,6 +29,8 @@ local function ShowHelp()
     cmd("/aom", "arrange your bags (backpack and bags 1-4). Specialised bags (quivers, herb bags...) and the keyring are left alone.")
     cmd("/aom bank", "arrange the bank: the main bank slots plus your bank bags. The bank must be open.")
     cmd("/aom gbank", "arrange the guild bank tab you are looking at. You need permission to move items on that tab.")
+    cmd("/aom gbank all", "arrange every guild bank tab you can move items on. Same as right-clicking the guild bank button.")
+    cmd("/aom stack", "quick stack: deposit the bag items that the open bank or guild bank already holds, checking every guild bank tab you can deposit into. Favorites stay in your bags unless stackfavs is on.")
     cmd("/aom stop", "cancel an arrangement in progress. Items already moved stay where they are.")
     line(W .. "How items are grouped" .. R)
     line("  - An item taking 2+ slots (e.g. 8 stacks of a herb) becomes one block.")
@@ -42,6 +44,8 @@ local function ShowHelp()
     cmd("/aom columns <n>", "width of that one grid, 1-" .. MAX_COLUMNS .. ". Only used with ui single - Blizzard's windows have a fixed width." .. now(GetColumns()))
     cmd("/aom groups type|subtype", "type (default): group single stacks by broad type only (Consumable, Armor...). subtype: by type AND subtype (Consumable/Potion, Armor/Plate...)." .. now(db.subtypes and "subtype" or "type"))
     cmd("/aom pack on|off", "before arranging, combine partial stacks of the same item, leaving at most one partial stack each." .. now(onoff(db.pack ~= false)))
+    cmd("/aom stackfavs on|off", "whether quick stack may deposit your favorites (default off)." .. now(onoff(db.stackFavs)))
+    cmd("/aom stackarrange none|bags|bank|both", "what quick stack arranges after depositing (default none). bank: at the guild bank, the tabs that received items." .. now(db.stackArrange))
     cmd("/aom trash on|off", "bags only: put grey items in one unbroken run at the far end, opposite the Hearthstone - easy to find at a vendor." .. now(onoff(db.trash ~= false)))
     cmd("/aom fav snapshot", "this character: make everything (non-grey) in your bags right now your favorites, replacing the old list. While you have favorites, every other item is unwanted: bags put it in one run right before the greys at the far end. Favorites get a line in their tooltip." .. now(FavCount() .. " favorite(s)"))
     cmd("/aom fav add|remove <item>", "add or remove favorites: shift-click items into the command, or type item IDs. Several at once is fine.")
@@ -58,7 +62,16 @@ SlashCmdList["ARRANGEOMATIC"] = function(msg)
     elseif cmd == "bank" then
         Start("bank")
     elseif cmd == "gbank" or cmd == "guildbank" then
-        Start("gbank")
+        Start(arg == "all" and "gbankall" or "gbank")
+    elseif cmd == "stack" or cmd == "quickstack" or cmd == "qs" then
+        Start("stack")
+    elseif cmd == "stackfavs" then
+        local on = ParseBool(arg)
+        if on ~= nil then ArrangeOMaticDB.stackFavs = on end
+        Print("stackfavs = " .. (ArrangeOMaticDB.stackFavs and "on" or "off") .. "  (use /aom stackfavs on|off)")
+    elseif cmd == "stackarrange" then
+        if ns.STACK_ARRANGE[arg] then ArrangeOMaticDB.stackArrange = arg end
+        Print("stackarrange = " .. ArrangeOMaticDB.stackArrange .. "  (use /aom stackarrange none|bags|bank|both)")
     elseif cmd == "columns" or cmd == "cols" or cmd == "c" then
         if arg == "" then
             Print("columns = " .. GetColumns())
@@ -165,6 +178,6 @@ SlashCmdList["ARRANGEOMATIC"] = function(msg)
         ShowHelp()
     else
         Print("Unknown command. /aom help explains every command; in short:")
-        Print("/aom  |  /aom bank  |  /aom gbank  |  /aom ui single|default  |  /aom columns <n>  |  /aom groups type|subtype  |  /aom pack on|off  |  /aom trash on|off  |  /aom fav snapshot|add|remove|list|clear  |  /aom auto on|off  |  /aom delay <seconds>  |  /aom toolbox on|off|reset  |  /aom stop  |  /aom help")
+        Print("/aom  |  /aom bank  |  /aom gbank [all]  |  /aom stack  |  /aom stackfavs on|off  |  /aom stackarrange none|bags|bank|both  |  /aom ui single|default  |  /aom columns <n>  |  /aom groups type|subtype  |  /aom pack on|off  |  /aom trash on|off  |  /aom fav snapshot|add|remove|list|clear  |  /aom auto on|off  |  /aom delay <seconds>  |  /aom toolbox on|off|reset  |  /aom stop  |  /aom help")
     end
 end

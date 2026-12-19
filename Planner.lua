@@ -642,6 +642,58 @@ local function BuildMoves(S, items, layout, pinHearthstone, sinkTrash, favs)
     return moves, #clusters, stats
 end
 
+-- Quick stack: which of the bag items 1..n go into the target slots 1..m, whose
+-- item is already there. In `target` nil is an empty slot and false an unusable
+-- one. Partial stacks are topped up first, the rest goes into an empty slot. A
+-- bag stack that does not fit completely stays: the server may refuse the whole
+-- right-click, which would abort the run.
+-- skip(i, item), asked only about items the target holds, keeps one in the bags.
+-- Returns one move per deposited bag stack (a = bag index, b = n + first target
+-- index it goes to; verified by id and count) and rest[bag index] = how many of
+-- a matching stack did not fit (all of it or 0). `target` is updated in place.
+local function BuildDeposits(items, n, target, m, skip)
+    local have = {}
+    for j = 1, m do
+        if target[j] then have[target[j].id] = true end
+    end
+    local moves, rest = {}, {}
+    for i = 1, n do
+        local it = items[i]
+        if it and have[it.id] and not (skip and skip(i, it)) then
+            local room = 0
+            for j = 1, m do
+                local t = target[j]
+                if t == nil then
+                    room = it.count
+                    break
+                elseif t and t.id == it.id and it.stack then
+                    room = room + math.max(0, it.stack - t.count)
+                end
+            end
+            local left, first = it.count, nil
+            for j = 1, room >= left and m or 0 do
+                local t = target[j]
+                if left > 0 and t and t.id == it.id and it.stack and t.count < it.stack then
+                    local amount = math.min(left, it.stack - t.count)
+                    t.count, left, first = t.count + amount, left - amount, first or j
+                end
+            end
+            for j = 1, room >= it.count and m or 0 do
+                if left > 0 and target[j] == nil then
+                    target[j] = { id = it.id, count = left }
+                    left, first = 0, first or j
+                end
+            end
+            if first then
+                moves[#moves + 1] = { a = i, b = n + first, preA = SigFrom("item:" .. it.id, it.count), deposit = true }
+            end
+            rest[i] = left
+        end
+    end
+    return moves, rest
+end
+
+ns.BuildDeposits = BuildDeposits
 ns.BuildMoves, ns.BuildMerges = BuildMoves, BuildMerges
 ns.SingleWindowLayout, ns.SeparateWindowsLayout = SingleWindowLayout, SeparateWindowsLayout
 ns.WASTE_WEIGHTS = WASTE_WEIGHTS

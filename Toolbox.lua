@@ -41,9 +41,12 @@ local TB_DEFS = {
     { arrange = true, id = "bank",  title = "Arrange bank", icon = TB_ICONS .. "INV_Misc_Coin_01",
       tip = "Arranges the main bank slots and your bank bags. Same as /aom bank.",
       show = IsBankOpen, click = function() Start("bank") end },
-    { arrange = true, id = "gbank", title = "Arrange guild bank tab", icon = TB_ICONS .. "INV_Misc_Coin_01", badge = TB_ICONS .. "INV_Shirt_GuildTabard_01",
-      tip = "Arranges the guild bank tab you are looking at. You need permission to move items on it. Same as /aom gbank.",
-      show = IsGuildBankOpen, click = function() Start("gbank") end },
+    { arrange = true, id = "gbank", title = "Arrange guild bank", icon = TB_ICONS .. "INV_Misc_Coin_01", badge = TB_ICONS .. "INV_Shirt_GuildTabard_01",
+      tip = "Arranges the guild bank. You need permission to move items on a tab. Same as /aom gbank (all).\n\nLeft click: Current tab\nRight click: All tabs",
+      show = IsGuildBankOpen, click = function() Start("gbank") end, rightClick = function() Start("gbankall") end },
+    { arrange = true, id = "stack", title = "Quick stack", icon = TB_ICONS .. "INV_Box_01",
+      tip = "Deposits the items from your bags that the open bank or guild bank already holds. Checks every guild bank tab you can deposit into. Favorites stay in your bags unless the settings say otherwise. Same as /aom stack.",
+      show = function() return IsBankOpen() or IsGuildBankOpen() end, click = function() Start("stack") end },
     { id = "favadd", gapBefore = true, title = "Add favorite", icon = TB_ICONS .. "INV_Misc_Book_09", badge = "Interface\\Buttons\\UI-PlusButton-Up",
       tip = "Drag an item from your bags onto this square to make it a favorite. While you have favorites, every other item is gathered at the far end of your bags.",
       extra = function() return FavCount() .. " favorite(s) now." end,
@@ -125,9 +128,16 @@ local function GetToolbox()
             if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
         end
         b:SetScript("OnReceiveDrag", receive)
-        b:SetScript("OnClick", function(self)
+        if d.rightClick then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+        b:SetScript("OnClick", function(self, button)
             if d.drop then return receive(self) end
-            if TbStopping(d) then Abort("Cancelled."); ns.ClearAuto() else d.click(self) end
+            if TbStopping(d) then
+                Abort("Cancelled."); ns.ClearAuto()
+            elseif button == "RightButton" and d.rightClick then
+                d.rightClick()
+            else
+                d.click(self)
+            end
             tbMode = nil
             if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
         end)
@@ -242,6 +252,14 @@ end)
 local DELAYS  = { 2, 5, 10, 15, 30, 60 }
 local COLUMNS = { 6, 8, 10, 12, 14, 16, 20, 24 }
 
+-- A pick only closes its submenu, leaving level 1 with the old labels: redraw
+-- the whole menu.
+local tbAnchor
+local function Reopen()
+    CloseDropDownMenus()
+    ToggleDropDownMenu(1, nil, tbMenu, tbAnchor, 0, 0)
+end
+
 local function MenuInit(self, level)
     local db = ArrangeOMaticDB
     local function add(info) UIDropDownMenu_AddButton(info, level) end
@@ -255,24 +273,33 @@ local function MenuInit(self, level)
               tooltipTitle = text, tooltipText = tip, tooltipOnButton = 1 })
     end
     local function pick(text, current, set, tip)
-        add({ text = text, checked = current, func = set, tooltipTitle = tip and text,
+        add({ text = text, checked = current, func = function() set(); Reopen() end, tooltipTitle = tip and text,
               tooltipText = tip, tooltipOnButton = tip and 1 })
     end
     local function action(text, fn, tip)
-        add({ text = text, notCheckable = true, func = fn,
+        add({ text = text, notCheckable = true, func = function() fn(); Reopen() end,
               tooltipTitle = text, tooltipText = tip, tooltipOnButton = 1 })
     end
+
+    local function space() add({ text = "", notCheckable = true, disabled = true }) end
 
     if level == 1 then
         add({ text = "Arrange-o-Matic settings", isTitle = true, notCheckable = true })
         check("Pack stacks", "pack", true, "Before arranging, combine partial stacks of the same item.")
         check("Gather junk", "trash", true, "Bags only: put grey items in one run at the far end, opposite the Hearthstone.")
-        check("Auto-arrange", "auto", false, "Arrange your bags by themselves once they change and you are idle.")
-        sub("Auto delay: " .. (db.autoDelay or AUTO_DELAY) .. "s", "delay", "How long you must be idle before auto-arrange starts.")
+        sub("Group by: " .. (db.subtypes and "subtype" or "type"), "groups", "How single items are grouped: broad type only, or type and subtype.")
+        space()
         sub("Bag layout: " .. GetUI(), "ui", "Default: each Blizzard bag window is its own grid. Single: all bags as one combined grid, for one-window bag addons.")
         sub("Columns: " .. GetColumns(), "columns", "Width of the combined grid. Only used with the single layout.")
-        sub("Group by: " .. (db.subtypes and "subtype" or "type"), "groups", "How single items are grouped: broad type only, or type and subtype.")
+        space()
+        check("Auto-arrange", "auto", false, "Arrange your bags by themselves once they change and you are idle.")
+        sub("Auto delay: " .. (db.autoDelay or AUTO_DELAY) .. "s", "delay", "How long you must be idle before auto-arrange starts.")
+        space()
         sub("Favorites (" .. FavCount() .. ")", "favs", "Favorites are kept together; everything else is gathered at the far end of your bags.")
+        space()
+        sub("Quick stack favorites: " .. (db.stackFavs and "stack" or "don't stack"), "stackfavs", "Whether quick stack may deposit your favorites into the bank.")
+        sub("Arrange after quick stack: " .. ns.STACK_ARRANGE[db.stackArrange], "stackarrange", "What to arrange once quick stack has deposited something. Bank means the guild bank tabs that received items when you are at the guild bank.")
+        space()
         check("Vertical toolbox", "toolboxVertical", false, "Stack the toolbox buttons in a column instead of a row.")
         return
     end
@@ -292,6 +319,13 @@ local function MenuInit(self, level)
     elseif v == "groups" then
         pick("Broad type", not db.subtypes, function() db.subtypes = false end)
         pick("Type and subtype", db.subtypes and true or false, function() db.subtypes = true end)
+    elseif v == "stackfavs" then
+        pick("Don't stack", not db.stackFavs, function() db.stackFavs = false end)
+        pick("Stack", db.stackFavs and true or false, function() db.stackFavs = true end)
+    elseif v == "stackarrange" then
+        for _, key in ipairs({ "none", "bags", "bank", "both" }) do
+            pick(ns.STACK_ARRANGE[key], db.stackArrange == key, function() db.stackArrange = key end)
+        end
     elseif v == "favs" then
         action("Make everything in my bags a favorite", function() FavCommand("snapshot") end,
                "Replaces your favorites with the different non-grey items in your bags right now.")
@@ -312,6 +346,7 @@ OpenMenu = function(anchor)
     end
     if tbMenuClosed and GetTime() - tbMenuClosed < 0.25 then return end
     UIDropDownMenu_Initialize(tbMenu, MenuInit, "MENU")
+    tbAnchor = anchor
     ToggleDropDownMenu(1, nil, tbMenu, anchor, 0, 0)
 end
 
