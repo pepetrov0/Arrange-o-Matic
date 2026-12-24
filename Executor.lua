@@ -157,7 +157,30 @@ local function RunThen(steps, fn, arg)
     Continue(steps)
 end
 
+-- ElvUI redraws its bags on every BAG_UPDATE, which stutters. Do what its own
+-- sort does: stop listening while moving, then redraw once.
+local function ElvBags()
+    local E = ElvUI and unpack(ElvUI)
+    local B = E and E:GetModule("Bags", true)
+    if B and B.BagFrames and B.SortingFadeBags and B.RegisterUpdateDelayed then return B end
+end
+
+local function FreezeBags()
+    local B = ElvBags()
+    if not B then return end
+    for _, f in pairs(B.BagFrames) do
+        f:UnregisterAllEvents()
+        if not f.registerUpdate then B:SortingFadeBags(f, true) end
+    end
+end
+
+local function ThawBags()
+    local B = ElvBags()
+    if B then B:RegisterUpdateDelayed() end   -- no-op for frames that aren't frozen
+end
+
 local function Finish(title, msg)
+    ThawBags()
     local nextChain = job and job.chain
     frame:SetScript("OnUpdate", nil)
     job = nil
@@ -290,8 +313,9 @@ end
 -- issued together (several in flight at once). A move only starts when neither
 -- of its slots is part of an unfinished earlier move, so the result is the same
 -- as running them one by one. The swap's third click (dropping the displaced
--- item back) is done in the same frame.
-local MAX_FLIGHT, LOOKAHEAD = 10, 24
+-- item back) is done in the same frame. Only PER_FRAME moves start in one frame:
+-- each one makes the bag UI redraw, and a burst of them is a lag spike.
+local MAX_FLIGHT, LOOKAHEAD, PER_FRAME = 10, 24, 1
 
 local function StepFast(self, elapsed)
     local problem = Guard()
@@ -325,10 +349,10 @@ local function StepFast(self, elapsed)
     if job.done >= #moves then return Finish(job.title, job.report) end
 
     -- Issue every move that is independent of what is still in flight.
-    local pending, held, seen = job.pending, job.held, 0
+    local pending, held, seen, issued = job.pending, job.held, 0, 0
     for key in pairs(held) do held[key] = nil end   -- reused every frame, not reallocated
     local k = 1
-    while k <= #pending and #flight < MAX_FLIGHT and seen < LOOKAHEAD do
+    while k <= #pending and #flight < MAX_FLIGHT and seen < LOOKAHEAD and issued < PER_FRAME do
         local n = pending[k]
         local m = moves[n]
         seen = seen + 1
@@ -349,6 +373,7 @@ local function StepFast(self, elapsed)
                 busy[m.a], busy[m.b] = true, true
                 flight[#flight + 1] = { n = n, t = now }
                 table.remove(pending, k)
+                issued = issued + 1
             end
         end
     end
@@ -363,6 +388,7 @@ local function Run(slow)
     end
     DialogStart(#job.moves, job.running)
     DialogProgress(0, #job.moves)
+    if not slow then FreezeBags() end
     frame:SetScript("OnUpdate", slow and Step or StepFast)
 end
 
