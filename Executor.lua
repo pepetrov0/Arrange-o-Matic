@@ -59,7 +59,6 @@ local function GetDialog()
     if dialog then return dialog end
     local d = CreateFrame("Frame", "ArrangeOMaticProgress", UIParent)
     d:SetWidth(DIALOG_WIDTH)
-    d:SetFrameStrata("HIGH")
     d:EnableMouse(false)   -- click-through
     d:Hide()
 
@@ -111,6 +110,7 @@ local function DialogStart(total, title)
     d:SetWidth(DIALOG_WIDTH)
     d:SetHeight(54)
     d:Show()
+    ns.FollowBags(d, 1)
 end
 
 local function DialogProgress(done, total)
@@ -130,6 +130,7 @@ local function DialogReport(title, msg)
     d:SetHeight(42 + d.report:GetStringHeight())
     d:SetAlpha(1)
     d:Show()
+    ns.FollowBags(d, 1)
     d.hold = DIALOG_HOLD
 end
 

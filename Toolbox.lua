@@ -88,11 +88,36 @@ local function TbSkin(f, buttons)
     end
 end
 
+-- 3.3.5 can leave children beneath their parent: take the leader's strata and level (one up
+-- if it is the parent) and restack them all. leader == frame restacks in place.
+local function Follow(frame, leader, bump)
+    local function Place(f, strata, level)
+        local old, children, offsets = f:GetFrameLevel(), { f:GetChildren() }, {}
+        for i, child in ipairs(children) do -- read before moving anything
+            offsets[i] = child:GetFrameLevel() - old
+            -- backdrops (ElvUI's, or marked .below) belong underneath
+            if child ~= f.backdrop and not child.below then offsets[i] = math.max(offsets[i], 1) end
+        end
+        f:SetFrameStrata(strata)
+        f:SetFrameLevel(level)
+        for i, child in ipairs(children) do Place(child, strata, math.max(level + offsets[i], 0)) end
+    end
+    Place(frame, leader:GetFrameStrata(), leader:GetFrameLevel() + (frame:GetParent() == leader and 1 or 0) + (bump or 0))
+end
+
+-- the open guild bank, bank or bags, ElvUI's where it replaces them
+function ns.FollowBags(frame, bump)
+    for _, name in ipairs({ "GuildBankFrame", "ElvUI_BankContainerFrame", "BankFrame", "ElvUI_ContainerFrame" }) do
+        local f = _G[name]
+        if f and f:IsShown() then return Follow(frame, f, bump) end
+    end
+    Follow(frame, ContainerFrame1, bump)
+end
+
 local function GetToolbox()
     if toolbox then return toolbox end
     local f = CreateFrame("Frame", "ArrangeOMaticToolbox", UIParent)
     f:SetHeight(TB_SIZE + TB_PAD * 2)
-    f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -191,6 +216,7 @@ local function UpdateToolbox()
     if vertical then bits = bits + 2 ^ #TB_DEFS end
     if mode == tbMode and bits == tbBits then return end
     tbMode, tbBits = mode, bits
+    ns.FollowBags(f) -- on showing, and when a bank opens or closes
 
     -- Visible buttons in one row or column.
     local shown = {}
