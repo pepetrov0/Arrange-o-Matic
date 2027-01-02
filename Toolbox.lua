@@ -88,10 +88,9 @@ local function TbSkin(f, buttons)
     end
 end
 
--- 3.3.5 can leave children beneath their parent: take the leader's strata and level (one up
--- if it is the parent) and restack them all. leader == frame restacks in place.
-local function Follow(frame, leader, bump)
-    local function Place(f, strata, level)
+-- 3.3.5 can leave children beneath their parent: set the strata and level and restack them all.
+local function Restack(frame, strata, level)
+    local function Place(f, level)
         local old, children, offsets = f:GetFrameLevel(), { f:GetChildren() }, {}
         for i, child in ipairs(children) do -- read before moving anything
             offsets[i] = child:GetFrameLevel() - old
@@ -100,18 +99,33 @@ local function Follow(frame, leader, bump)
         end
         f:SetFrameStrata(strata)
         f:SetFrameLevel(level)
-        for i, child in ipairs(children) do Place(child, strata, math.max(level + offsets[i], 0)) end
+        for i, child in ipairs(children) do Place(child, math.max(level + offsets[i], 0)) end
     end
-    Place(frame, leader:GetFrameStrata(), leader:GetFrameLevel() + (frame:GetParent() == leader and 1 or 0) + (bump or 0))
+    Place(frame, level)
 end
 
--- the open guild bank, bank or bags, ElvUI's where it replaces them
-function ns.FollowBags(frame, bump)
-    for _, name in ipairs({ "GuildBankFrame", "ElvUI_BankContainerFrame", "BankFrame", "ElvUI_ContainerFrame" }) do
-        local f = _G[name]
-        if f and f:IsShown() then return Follow(frame, f, bump) end
+-- The highest level in a window: its slots sit several levels above its panel.
+local function TopLevel(f)
+    local top = f:GetFrameLevel()
+    for _, child in ipairs({ f:GetChildren() }) do
+        if child:IsShown() then top = math.max(top, TopLevel(child)) end
     end
-    Follow(frame, ContainerFrame1, bump)
+    return top
+end
+
+-- above everything in the open guild bank, bank and bags, ElvUI's where it replaces them
+function ns.FollowBags(frame, bump)
+    local names = { "GuildBankFrame", "ElvUI_BankContainerFrame", "BankFrame", "ElvUI_ContainerFrame" }
+    for i = 1, NUM_CONTAINER_FRAMES do names[#names + 1] = "ContainerFrame" .. i end
+    local strata, top
+    for _, name in ipairs(names) do
+        local f = _G[name]
+        if f and f:IsShown() then
+            strata = strata or f:GetFrameStrata()
+            if f:GetFrameStrata() == strata then top = math.max(top or 0, TopLevel(f)) end
+        end
+    end
+    if top then Restack(frame, strata, top + 1 + (bump or 0)) end
 end
 
 local function GetToolbox()
@@ -122,7 +136,10 @@ local function GetToolbox()
     f:SetMovable(true)
     f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStart", function(self)
+        ns.FollowBags(self) -- a click may have raised the bags since
+        self:StartMoving()
+    end)
     f:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         ArrangeOMaticDB.toolboxPos = { self:GetLeft(), self:GetBottom() }
